@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Marketing Agent — Remote Control</title>
+    <style>
+        :root {
+            --gold: #C9A84C;
+            --gold-dark: #A6832E;
+            --bg: #0F0F0F;
+            --surface: #1A1A1A;
+            --surface2: #242424;
+            --text: #E8E8E8;
+            --text-dim: #999;
+            --success: #4CAF50;
+            --error: #E53935;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+        header {
+            background: var(--surface);
+            border-bottom: 2px solid var(--gold);
+            padding: 1rem 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        header h1 {
+            font-size: 1.4rem;
+            font-weight: 600;
+            color: var(--gold);
+            letter-spacing: 0.05em;
+        }
+        .health-dot {
+            width: 10px; height: 10px;
+            border-radius: 50%;
+            background: var(--text-dim);
+            display: inline-block;
+        }
+        .health-dot.ok { background: var(--success); }
+        .health-dot.err { background: var(--error); }
+
+        .container {
+            max-width: 1100px;
+            margin: 2rem auto;
+            padding: 0 1.5rem;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+
+        .panel {
+            background: var(--surface);
+            border: 1px solid #333;
+            border-radius: 12px;
+            padding: 1.5rem;
+        }
+        .panel h2 {
+            font-size: 1rem;
+            color: var(--gold);
+            margin-bottom: 1rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        /* Upload zone */
+        .upload-zone {
+            border: 2px dashed #444;
+            border-radius: 8px;
+            padding: 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.2s;
+            margin-bottom: 1rem;
+        }
+        .upload-zone:hover, .upload-zone.dragover {
+            border-color: var(--gold);
+        }
+        .upload-zone img {
+            max-width: 100%;
+            max-height: 200px;
+            border-radius: 4px;
+        }
+        .upload-zone p { color: var(--text-dim); margin-top: 0.5rem; font-size: 0.9rem; }
+
+        /* Form controls */
+        label {
+            display: block;
+            font-size: 0.8rem;
+            color: var(--text-dim);
+            margin-bottom: 0.3rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        select, input[type="text"] {
+            width: 100%;
+            padding: 0.6rem 0.8rem;
+            background: var(--surface2);
+            color: var(--text);
+            border: 1px solid #444;
+            border-radius: 6px;
+            font-size: 0.95rem;
+            margin-bottom: 1rem;
+        }
+        select:focus, input:focus {
+            outline: none;
+            border-color: var(--gold);
+        }
+
+        .color-row {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        .color-row input[type="color"] {
+            width: 40px; height: 36px;
+            border: 1px solid #444;
+            border-radius: 6px;
+            background: var(--surface2);
+            cursor: pointer;
+        }
+        .color-row input[type="text"] {
+            flex: 1;
+            margin-bottom: 0;
+        }
+
+        /* Buttons */
+        .btn {
+            width: 100%;
+            padding: 0.8rem;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .btn:active { transform: scale(0.98); }
+        .btn-primary {
+            background: var(--gold);
+            color: #000;
+        }
+        .btn-primary:hover { background: var(--gold-dark); }
+        .btn-primary:disabled {
+            background: #555;
+            color: #888;
+            cursor: not-allowed;
+        }
+
+        /* Result panel */
+        .result-image {
+            width: 100%;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            display: none;
+        }
+        .scores {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.5rem;
+        }
+        .score-card {
+            background: var(--surface2);
+            border-radius: 6px;
+            padding: 0.7rem;
+            text-align: center;
+        }
+        .score-card .value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--gold);
+        }
+        .score-card .label {
+            font-size: 0.7rem;
+            color: var(--text-dim);
+            text-transform: uppercase;
+        }
+
+        /* Status */
+        #status {
+            text-align: center;
+            padding: 1rem;
+            color: var(--text-dim);
+            font-size: 0.9rem;
+        }
+        .spinner {
+            display: inline-block;
+            width: 20px; height: 20px;
+            border: 2px solid #444;
+            border-top-color: var(--gold);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin-right: 0.5rem;
+            vertical-align: middle;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Job list */
+        .job-list { margin-top: 1rem; }
+        .job-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.5rem 0;
+            border-bottom: 1px solid #333;
+            font-size: 0.85rem;
+        }
+        .job-item .jid { color: var(--text-dim); font-family: monospace; }
+        .badge {
+            padding: 0.15rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .badge.queued { background: #555; color: #ccc; }
+        .badge.running { background: #1565C0; color: #fff; }
+        .badge.completed { background: var(--success); color: #fff; }
+        .badge.failed { background: var(--error); color: #fff; }
+
+        /* Download */
+        .download-link {
+            display: inline-block;
+            margin-top: 0.5rem;
+            color: var(--gold);
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        @media (max-width: 768px) {
+            .container { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>MARKETING AGENT — REMOTE CONTROL</h1>
+    <div>
+        <span class="health-dot" id="healthDot"></span>
+        <span id="healthText" style="font-size:0.8rem;color:var(--text-dim);margin-left:0.3rem;">checking...</span>
+    </div>
+</header>
+
+<div class="container">
+    <!-- Left: Controls -->
+    <div>
+        <div class="panel">
+            <h2>Jewelry Image</h2>
+            <div class="upload-zone" id="uploadZone">
+                <img id="preview" style="display:none;" alt="preview">
+                <p id="uploadText">Drop jewelry image here or click to upload</p>
+            </div>
+            <input type="file" id="fileInput" accept="image/*" hidden>
+        </div>
+
+        <div class="panel" style="margin-top:1rem;">
+            <h2>Photoshoot Configuration</h2>
+            <label for="gender">Model Gender</label>
+            <select id="gender"></select>
+
+            <label for="ethnicity">Model Ethnicity</label>
+            <select id="ethnicity"></select>
+
+            <label for="ageRange">Model Age Range</label>
+            <select id="ageRange"></select>
+
+            <label for="mood">Mood / Expression</label>
+            <select id="mood"></select>
+
+            <label for="environment">Environment / Backdrop</label>
+            <select id="environment"></select>
+
+            <label>Brand Color (optional)</label>
+            <div class="color-row">
+                <input type="color" id="colorPicker" value="#C9A84C">
+                <input type="text" id="brandColor" placeholder="#C9A84C or 'gold'">
+            </div>
+
+            <button class="btn btn-primary" id="generateBtn" disabled>Generate Photoshoot</button>
+        </div>
+    </div>
+
+    <!-- Right: Results -->
+    <div>
+        <div class="panel">
+            <h2>Generated Result</h2>
+            <div id="status">Upload an image and configure settings to begin.</div>
+            <img class="result-image" id="resultImage" alt="Generated photoshoot">
+            <a class="download-link" id="downloadLink" style="display:none;" download="photoshoot.png">Download Image</a>
+            <div class="scores" id="scores" style="display:none;">
+                <div class="score-card"><div class="value" id="scoreOverall">—</div><div class="label">Overall</div></div>
+                <div class="score-card"><div class="value" id="scoreFidelity">—</div><div class="label">Fidelity</div></div>
+                <div class="score-card"><div class="value" id="scoreCompliance">—</div><div class="label">Config Match</div></div>
+                <div class="score-card"><div class="value" id="scoreQuality">—</div><div class="label">Photo Quality</div></div>
+            </div>
+        </div>
+
+        <div class="panel" style="margin-top:1rem;">
+            <h2>Job History</h2>
+            <div class="job-list" id="jobList">
+                <p style="color:var(--text-dim);font-size:0.85rem;">No jobs yet.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+let selectedFile = null;
+
+// ---- Health check ----
+async function checkHealth() {
+    try {
+        const r = await fetch('/api/health');
+        const d = await r.json();
+        $('healthDot').className = 'health-dot ' + (d.api_key_set ? 'ok' : 'err');
+        $('healthText').textContent = d.api_key_set ? 'Connected' : 'No API Key';
+    } catch {
+        $('healthDot').className = 'health-dot err';
+        $('healthText').textContent = 'Offline';
+    }
+}
+checkHealth();
+setInterval(checkHealth, 30000);
+
+// ---- Load dropdown options ----
+async function loadOptions() {
+    const r = await fetch('/api/options');
+    const opts = await r.json();
+    populateSelect('gender', opts.genders);
+    populateSelect('ethnicity', opts.ethnicities);
+    populateSelect('ageRange', opts.age_ranges);
+    populateSelect('mood', opts.moods);
+    populateSelect('environment', opts.environments);
+}
+function populateSelect(id, items) {
+    const sel = $(id);
+    items.forEach(item => {
+        const opt = document.createElement('option');
+        opt.value = item;
+        opt.textContent = item;
+        sel.appendChild(opt);
+    });
+}
+loadOptions();
+
+// ---- File upload ----
+const zone = $('uploadZone');
+zone.addEventListener('click', () => $('fileInput').click());
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('dragover');
+    handleFile(e.dataTransfer.files[0]);
+});
+$('fileInput').addEventListener('change', e => handleFile(e.target.files[0]));
+
+function handleFile(file) {
+    if (!file) return;
+    selectedFile = file;
+    const reader = new FileReader();
+    reader.onload = e => {
+        $('preview').src = e.target.result;
+        $('preview').style.display = 'block';
+        $('uploadText').textContent = file.name;
+        $('generateBtn').disabled = false;
+    };
+    reader.readAsDataURL(file);
+}
+
+// ---- Color picker sync ----
+$('colorPicker').addEventListener('input', e => { $('brandColor').value = e.target.value; });
+
+// ---- Generate ----
+$('generateBtn').addEventListener('click', async () => {
+    if (!selectedFile) return;
+
+    $('generateBtn').disabled = true;
+    $('status').innerHTML = '<span class="spinner"></span> Submitting job...';
+    $('resultImage').style.display = 'none';
+    $('scores').style.display = 'none';
+    $('downloadLink').style.display = 'none';
+
+    const form = new FormData();
+    form.append('image', selectedFile);
+    form.append('model_gender', $('gender').value);
+    form.append('model_ethnicity', $('ethnicity').value);
+    form.append('model_age_range', $('ageRange').value);
+    form.append('mood_expression', $('mood').value);
+    form.append('environment', $('environment').value);
+    form.append('brand_color', $('brandColor').value);
+
+    try {
+        const r = await fetch('/api/generate', { method: 'POST', body: form });
+        const d = await r.json();
+        if (!r.ok) { $('status').textContent = 'Error: ' + (d.detail || 'Unknown'); $('generateBtn').disabled = false; return; }
+        pollJob(d.job_id);
+    } catch (err) {
+        $('status').textContent = 'Network error: ' + err.message;
+        $('generateBtn').disabled = false;
+    }
+});
+
+// ---- Poll job ----
+async function pollJob(jobId) {
+    $('status').innerHTML = '<span class="spinner"></span> Pipeline running... this may take 1–2 minutes.';
+    const interval = setInterval(async () => {
+        try {
+            const r = await fetch('/api/jobs/' + jobId);
+            const d = await r.json();
+            if (d.status === 'completed' || d.status === 'failed') {
+                clearInterval(interval);
+                showResult(d);
+                $('generateBtn').disabled = false;
+                refreshJobs();
+            }
+        } catch { /* keep polling */ }
+    }, 3000);
+    refreshJobs();
+}
+
+function showResult(job) {
+    const res = job.result;
+    if (res.success) {
+        $('status').textContent = 'Generation complete! (' + res.attempts + ' attempt' + (res.attempts > 1 ? 's' : '') + ')';
+        $('resultImage').src = 'data:image/png;base64,' + res.image_base64;
+        $('resultImage').style.display = 'block';
+        $('downloadLink').href = 'data:image/png;base64,' + res.image_base64;
+        $('downloadLink').style.display = 'inline-block';
+        const q = res.qa_scores;
+        $('scoreOverall').textContent = (q.overall_score * 100).toFixed(0) + '%';
+        $('scoreFidelity').textContent = (q.jewelry_fidelity * 100).toFixed(0) + '%';
+        $('scoreCompliance').textContent = (q.config_compliance * 100).toFixed(0) + '%';
+        $('scoreQuality').textContent = (q.photo_quality * 100).toFixed(0) + '%';
+        $('scores').style.display = 'grid';
+    } else {
+        $('status').textContent = 'Generation failed: ' + (res.error || 'Unknown error');
+        if (res.image_base64) {
+            $('resultImage').src = 'data:image/png;base64,' + res.image_base64;
+            $('resultImage').style.display = 'block';
+        }
+    }
+}
+
+// ---- Job list ----
+async function refreshJobs() {
+    try {
+        const r = await fetch('/api/jobs');
+        const jobs = await r.json();
+        if (jobs.length === 0) return;
+        const html = jobs.map(j =>
+            `<div class="job-item"><span class="jid">${j.job_id.slice(0,8)}...</span><span class="badge ${j.status}">${j.status}</span></div>`
+        ).join('');
+        $('jobList').innerHTML = html;
+    } catch {}
+}
+</script>
+
+</body>
+</html>
